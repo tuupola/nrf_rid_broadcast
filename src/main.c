@@ -175,8 +175,8 @@ static int start_advertising(void) {
     int rc;
     const struct bt_le_adv_param *param = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
-        BT_GAP_ADV_SLOW_INT_MIN,
-        BT_GAP_ADV_SLOW_INT_MAX,
+        BT_GAP_MS_TO_ADV_INTERVAL(800),
+        BT_GAP_MS_TO_ADV_INTERVAL(1000),
         NULL
     );
 
