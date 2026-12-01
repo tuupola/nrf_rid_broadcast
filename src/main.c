@@ -215,6 +215,28 @@ static int start_ext_advertising(void) {
     return 0;
 }
 
+static void init_message_pack(void) {
+    rid_basic_id_t basic_id;
+    rid_operator_id_t operator_id;
+    rid_location_t location;
+
+    rid_message_pack_init(&message_pack);
+
+    rid_basic_id_init(&basic_id);
+    rid_basic_id_set_type(&basic_id, RID_ID_TYPE_SERIAL_NUMBER);
+    rid_basic_id_set_ua_type(&basic_id, RID_UA_TYPE_HELICOPTER_OR_MULTIROTOR);
+    rid_basic_id_set_uas_id(&basic_id, "NRF-RID-EXAMPLE", strlen("NRF-RID-EXAMPLE"));
+    rid_message_pack_add_message(&message_pack, &basic_id);
+
+    rid_location_init(&location);
+    rid_message_pack_add_message(&message_pack, &location);
+
+    rid_operator_id_init(&operator_id);
+    rid_operator_id_set_type(&operator_id, RID_OPERATOR_ID_TYPE_DEFAULT);
+    rid_operator_id_set(&operator_id, "FIN87astrdge12k8");
+    rid_message_pack_add_message(&message_pack, &operator_id);
+}
+
 static int start_legacy_advertising(void) {
     int rc;
     const void *message;
@@ -243,25 +265,8 @@ static int start_legacy_advertising(void) {
 
 int main(void) {
     int rc;
-    rid_basic_id_t basic_id;
-    rid_operator_id_t operator_id;
-    rid_location_t location;
 
-    rid_message_pack_init(&message_pack);
-
-    rid_basic_id_init(&basic_id);
-    rid_basic_id_set_type(&basic_id, RID_ID_TYPE_SERIAL_NUMBER);
-    rid_basic_id_set_ua_type(&basic_id, RID_UA_TYPE_HELICOPTER_OR_MULTIROTOR);
-    rid_basic_id_set_uas_id(&basic_id, "NRF-RID-EXAMPLE", strlen("NRF-RID-EXAMPLE"));
-    rid_message_pack_add_message(&message_pack, &basic_id);
-
-    rid_location_init(&location);
-    rid_message_pack_add_message(&message_pack, &location);
-
-    rid_operator_id_init(&operator_id);
-    rid_operator_id_set_type(&operator_id, RID_OPERATOR_ID_TYPE_DEFAULT);
-    rid_operator_id_set(&operator_id, "FIN87astrdge12k8");
-    rid_message_pack_add_message(&message_pack, &operator_id);
+    init_message_pack();
 
     if (!device_is_ready(GNSS_DEV)) {
         LOG_ERR("%s not ready", GNSS_DEV->name);
