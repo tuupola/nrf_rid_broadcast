@@ -22,16 +22,28 @@ static rid_message_pack_t message_pack;
 #define SVC_DATA_HEADER_SIZE RID_TRANSPORT_BT_MESSAGE_OFFSET
 
 /* Reserve space for the header and max size message pack. */
-static uint8_t svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_PACK_MAX_SIZE] = {
+static uint8_t ext_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_PACK_MAX_SIZE] = {
     RID_TRANSPORT_BT_SERVICE_UUID_LO,
     RID_TRANSPORT_BT_SERVICE_UUID_HI,
     RID_TRANSPORT_BT_APP_CODE,
     0x00,
 };
 
-/* Put header only svc data to the ad array. */
-static struct bt_data ad[] = {
-    BT_DATA(BT_DATA_SVC_DATA16, svc_data, SVC_DATA_HEADER_SIZE),
+/* Initial extended advertising data. */
+static struct bt_data ext_ad[] = {
+    BT_DATA(BT_DATA_SVC_DATA16, ext_svc_data, SVC_DATA_HEADER_SIZE),
+};
+
+/* Reserve space for the header and one RID message. */
+static uint8_t legacy_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_SIZE] = {
+    RID_TRANSPORT_BT_SERVICE_UUID_LO,
+    RID_TRANSPORT_BT_SERVICE_UUID_HI,
+    RID_TRANSPORT_BT_APP_CODE,
+    0x00,
+};
+
+static struct bt_data legacy_ad[] = {
+    BT_DATA(BT_DATA_SVC_DATA16, legacy_svc_data, sizeof(legacy_svc_data)),
 };
 
 static struct bt_le_ext_adv *adv;
@@ -120,7 +132,7 @@ static int update_location(const struct gnss_data *data) {
     return rid_message_pack_set_message_at(&message_pack, index, &location);
 }
 
-static int update_advertising(void) {
+static int update_ext_advertising(void) {
     int rc;
     size_t pack_size;
 
@@ -130,12 +142,12 @@ static int update_advertising(void) {
 
     /* Copy message pack data into service data. */
     pack_size = rid_message_pack_size(&message_pack);
-    memcpy(&svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], &message_pack, pack_size);
-    ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
-    svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
+    memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], &message_pack, pack_size);
+    ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
+    ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
     /* Tell bluetooth to start using the new data. */
-    rc = bt_le_ext_adv_set_data(adv, ad, ARRAY_SIZE(ad), NULL, 0);
+    rc = bt_le_ext_adv_set_data(adv, ext_ad, ARRAY_SIZE(ext_ad), NULL, 0);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_set_data() failed: %d", rc);
         return rc;
@@ -158,7 +170,7 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
     }
 
     /* Tell bluetooth to use the updated message pack. */
-    rc = update_advertising();
+    rc = update_ext_advertising();
     if (rc < 0) {
         return;
     }
@@ -171,22 +183,22 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
 
 GNSS_DATA_CALLBACK_DEFINE(GNSS_DEV, gnss_data_cb);
 
-static int start_advertising(void) {
+static int start_ext_advertising(void) {
     int rc;
-    const struct bt_le_adv_param *param = BT_LE_ADV_PARAM(
+    const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
         BT_GAP_MS_TO_ADV_INTERVAL(800),
         BT_GAP_MS_TO_ADV_INTERVAL(1000),
         NULL
     );
 
-    rc = bt_le_ext_adv_create(param, NULL, &adv);
+    rc = bt_le_ext_adv_create(ext, NULL, &adv);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_create() failed: %d", rc);
         return rc;
     }
 
-    rc = update_advertising();
+    rc = update_ext_advertising();
     if (rc < 0) {
         return rc;
     }
@@ -194,6 +206,32 @@ static int start_advertising(void) {
     rc = bt_le_ext_adv_start(adv, BT_LE_EXT_ADV_START_DEFAULT);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_start(): %d", rc);
+        return rc;
+    }
+
+    return 0;
+}
+
+static int start_legacy_advertising(void) {
+    int rc;
+    const void *message;
+    const struct bt_le_adv_param *legacy = BT_LE_ADV_PARAM(
+        BT_LE_ADV_OPT_USE_IDENTITY,
+        BT_GAP_MS_TO_ADV_INTERVAL(800),
+        BT_GAP_MS_TO_ADV_INTERVAL(1000),
+        NULL
+    );
+
+    message = rid_message_pack_get_message_at(&message_pack, 0);
+    if (message == NULL) {
+        LOG_ERR("No message in pack at index 0");
+        return -ENOENT;
+    }
+    memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
+
+    rc = bt_le_adv_start(legacy, legacy_ad, ARRAY_SIZE(legacy_ad), NULL, 0);
+    if (rc < 0) {
+        LOG_ERR("bt_le_adv_start() failed: %d", rc);
         return rc;
     }
 
@@ -211,7 +249,7 @@ int main(void) {
     rid_basic_id_init(&basic_id);
     rid_basic_id_set_type(&basic_id, RID_ID_TYPE_SERIAL_NUMBER);
     rid_basic_id_set_ua_type(&basic_id, RID_UA_TYPE_HELICOPTER_OR_MULTIROTOR);
-    rid_basic_id_set_uas_id(&basic_id, "DEADBEEFDEADBEEF", strlen("DEADBEEFDEADBEEF"));
+    rid_basic_id_set_uas_id(&basic_id, "NRF-RID-EXAMPLE", strlen("NRF-RID-EXAMPLE"));
     rid_message_pack_add_message(&message_pack, &basic_id);
 
     rid_location_init(&location);
@@ -235,11 +273,17 @@ int main(void) {
     }
     LOG_INF("Bluetooth initialized.");
 
-    rc = start_advertising();
+    rc = start_ext_advertising();
     if (rc < 0) {
         return rc;
     }
     LOG_INF("Extended advertising started");
+
+    rc = start_legacy_advertising();
+    if (rc < 0) {
+        return rc;
+    }
+    LOG_INF("Legacy advertising started");
 
     return 0;
 }
