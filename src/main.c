@@ -16,6 +16,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 
 #define GNSS_DEV DEVICE_DT_GET(DT_NODELABEL(gnss))
 
+/* The message pack stores the state. */
 static rid_message_pack_t message_pack;
 
 /* Everything before message is the header. */
@@ -34,6 +35,9 @@ static struct bt_data ext_ad[] = {
     BT_DATA(BT_DATA_SVC_DATA16, ext_svc_data, SVC_DATA_HEADER_SIZE),
 };
 
+/* Extended advertising handle. */
+static struct bt_le_ext_adv *ext_adv;
+
 /* Reserve space for the header and one RID message. */
 static uint8_t legacy_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_SIZE] = {
     RID_TRANSPORT_BT_SERVICE_UUID_LO,
@@ -42,13 +46,12 @@ static uint8_t legacy_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_SIZE] = {
     0x00,
 };
 
+/* Initial legacy advertising data. */
 static struct bt_data legacy_ad[] = {
     BT_DATA(BT_DATA_SVC_DATA16, legacy_svc_data, sizeof(legacy_svc_data)),
 };
 
-static struct bt_le_ext_adv *adv;
-
-static int update_location(const struct gnss_data *data) {
+static int update_location_message(const struct gnss_data *data) {
     int rc;
     uint8_t index;
     rid_location_t location;
@@ -136,7 +139,7 @@ static int update_ext_advertising(void) {
     int rc;
     size_t pack_size;
 
-    if (adv == NULL) {
+    if (ext_adv == NULL) {
         return 0;
     }
 
@@ -147,7 +150,7 @@ static int update_ext_advertising(void) {
     ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
     /* Tell bluetooth to start using the new data. */
-    rc = bt_le_ext_adv_set_data(adv, ext_ad, ARRAY_SIZE(ext_ad), NULL, 0);
+    rc = bt_le_ext_adv_set_data(ext_adv, ext_ad, ARRAY_SIZE(ext_ad), NULL, 0);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_set_data() failed: %d", rc);
         return rc;
@@ -163,7 +166,7 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
     ARG_UNUSED(dev);
 
     /* Update the location message in the message pack. */
-    rc = update_location(data);
+    rc = update_location_message(data);
     if (rc < 0) {
         LOG_ERR("Location update failed: %s", rid_error_to_string(rc));
         return;
@@ -192,7 +195,7 @@ static int start_ext_advertising(void) {
         NULL
     );
 
-    rc = bt_le_ext_adv_create(ext, NULL, &adv);
+    rc = bt_le_ext_adv_create(ext, NULL, &ext_adv);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_create() failed: %d", rc);
         return rc;
@@ -203,7 +206,7 @@ static int start_ext_advertising(void) {
         return rc;
     }
 
-    rc = bt_le_ext_adv_start(adv, BT_LE_EXT_ADV_START_DEFAULT);
+    rc = bt_le_ext_adv_start(ext_adv, BT_LE_EXT_ADV_START_DEFAULT);
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_start(): %d", rc);
         return rc;
