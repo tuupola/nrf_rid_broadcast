@@ -12,8 +12,8 @@
 #include <rid/operator_id.h>
 #include <rid/self_id.h>
 #include <rid/system.h>
-#include <rid/transport.h>
 
+#include "bt_le_ext_util.h"
 #include "bt_le_util.h"
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
@@ -23,25 +23,6 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 /* The message pack stores the state. */
 static rid_message_pack_t message_pack;
 static K_MUTEX_DEFINE(message_pack_lock);
-
-/* Everything before message is the header. */
-#define SVC_DATA_HEADER_SIZE RID_TRANSPORT_BT_MESSAGE_OFFSET
-
-/* Reserve space for the header and max size message pack. */
-static uint8_t ext_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_PACK_MAX_SIZE] = {
-    RID_TRANSPORT_BT_SERVICE_UUID_LO,
-    RID_TRANSPORT_BT_SERVICE_UUID_HI,
-    RID_TRANSPORT_BT_APP_CODE,
-    0x00,
-};
-
-/* Initial extended advertising data. */
-static struct bt_data ext_ad[] = {
-    BT_DATA(BT_DATA_SVC_DATA16, ext_svc_data, SVC_DATA_HEADER_SIZE),
-};
-
-/* Extended advertising handle. */
-static struct bt_le_ext_adv *ext_adv;
 
 static int update_location_message(const struct gnss_data *data) {
     int rc;
@@ -127,34 +108,6 @@ static int update_location_message(const struct gnss_data *data) {
     return rid_message_pack_set_message_at(&message_pack, index, &location);
 }
 
-static int update_ext_advertising(void) {
-    int rc;
-    size_t pack_size;
-
-    if (ext_adv == NULL) {
-        return 0;
-    }
-
-    /* Copy message pack data into service data. */
-    k_mutex_lock(&message_pack_lock, K_FOREVER);
-    pack_size = rid_message_pack_size(&message_pack);
-    memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], &message_pack, pack_size);
-    k_mutex_unlock(&message_pack_lock);
-    ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
-
-    /* Tell bluetooth to start using the new data. */
-    rc = bt_le_ext_adv_set_data(ext_adv, ext_ad, ARRAY_SIZE(ext_ad), NULL, 0);
-    if (rc < 0) {
-        LOG_ERR("bt_le_ext_adv_set_data() failed: %d", rc);
-        return rc;
-    }
-
-    /* Increase counter if updating succeeded. */
-    ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
-
-    return 0;
-}
-
 static void gnss_data_cb(const struct device *dev, const struct gnss_data *data) {
     int rc;
     static char json[1024];
@@ -176,57 +129,7 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
     LOG_INF("%s", json);
 }
 
-/* The work item callback. */
-static void ext_adv_work_handler(struct k_work *work) {
-    ARG_UNUSED(work);
-    update_ext_advertising();
-}
-
-/* Create a work item. */
-static K_WORK_DEFINE(ext_adv_work, ext_adv_work_handler);
-
-/* When timer triggers put a work item in to the system work queue. */
-static void ext_adv_timer_handler(struct k_timer *timer) {
-    ARG_UNUSED(timer);
-    k_work_submit(&ext_adv_work);
-}
-
-/* Create a timer. */
-static K_TIMER_DEFINE(ext_adv_timer, ext_adv_timer_handler, NULL);
-
 GNSS_DATA_CALLBACK_DEFINE(GNSS_DEV, gnss_data_cb);
-
-static int start_ext_advertising(void) {
-    int rc;
-    const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
-        BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
-        BT_GAP_MS_TO_ADV_INTERVAL(250),
-        BT_GAP_MS_TO_ADV_INTERVAL(350),
-        NULL
-    );
-
-    rc = bt_le_ext_adv_create(ext, NULL, &ext_adv);
-    if (rc < 0) {
-        LOG_ERR("bt_le_ext_adv_create() failed: %d", rc);
-        return rc;
-    }
-
-    rc = update_ext_advertising();
-    if (rc < 0) {
-        return rc;
-    }
-
-    rc = bt_le_ext_adv_start(ext_adv, BT_LE_EXT_ADV_START_DEFAULT);
-    if (rc < 0) {
-        LOG_ERR("bt_le_ext_adv_start(): %d", rc);
-        return rc;
-    }
-
-    /* Update ext advertising data at 1Hz. */
-    k_timer_start(&ext_adv_timer, K_SECONDS(1), K_SECONDS(1));
-
-    return 0;
-}
 
 static void init_message_pack(void) {
     rid_basic_id_t basic_id;
@@ -281,7 +184,7 @@ int main(void) {
     }
     LOG_INF("Bluetooth initialized.");
 
-    rc = start_ext_advertising();
+    rc = bt_le_ext_util_adv_start(&message_pack, &message_pack_lock);
     if (rc < 0) {
         return rc;
     }
