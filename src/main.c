@@ -10,6 +10,8 @@
 #include <rid/location.h>
 #include <rid/message_pack.h>
 #include <rid/operator_id.h>
+#include <rid/self_id.h>
+#include <rid/system.h>
 #include <rid/transport.h>
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
@@ -217,8 +219,10 @@ static int start_ext_advertising(void) {
 
 static void init_message_pack(void) {
     rid_basic_id_t basic_id;
-    rid_operator_id_t operator_id;
     rid_location_t location;
+    rid_self_id_t self_id;
+    rid_system_t system;
+    rid_operator_id_t operator_id;
 
     rid_message_pack_init(&message_pack);
 
@@ -230,6 +234,14 @@ static void init_message_pack(void) {
 
     rid_location_init(&location);
     rid_message_pack_add_message(&message_pack, &location);
+
+    rid_self_id_init(&self_id);
+    rid_self_id_set_description_type(&self_id, RID_DESCRIPTION_TYPE_TEXT);
+    rid_self_id_set_description(&self_id, "It's got electrolytes");
+    rid_message_pack_add_message(&message_pack, &self_id);
+
+    rid_system_init(&system);
+    rid_message_pack_add_message(&message_pack, &system);
 
     rid_operator_id_init(&operator_id);
     rid_operator_id_set_type(&operator_id, RID_OPERATOR_ID_TYPE_DEFAULT);
