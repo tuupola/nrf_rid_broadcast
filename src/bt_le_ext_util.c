@@ -11,7 +11,7 @@
 
 LOG_MODULE_REGISTER(bt_le_ext_util, LOG_LEVEL_DBG);
 
-static rid_message_pack_t *message_pack;
+static rid_message_pack_t *pack;
 static struct k_mutex *message_pack_lock;
 
 /* Everything before message is the header. */
@@ -43,8 +43,8 @@ static int update_ext_advertising(void) {
 
     /* Copy message pack data into service data. */
     k_mutex_lock(message_pack_lock, K_FOREVER);
-    pack_size = rid_message_pack_size(message_pack);
-    memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message_pack, pack_size);
+    pack_size = rid_message_pack_size(pack);
+    memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], pack, pack_size);
     k_mutex_unlock(message_pack_lock);
     ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
 
@@ -79,7 +79,7 @@ static void ext_adv_timer_handler(struct k_timer *timer) {
 /* Create a timer. */
 static K_TIMER_DEFINE(ext_adv_timer, ext_adv_timer_handler, NULL);
 
-int bt_le_ext_util_adv_start(rid_message_pack_t *pack, struct k_mutex *lock) {
+int bt_le_ext_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     int rc;
     const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
@@ -88,7 +88,7 @@ int bt_le_ext_util_adv_start(rid_message_pack_t *pack, struct k_mutex *lock) {
         NULL
     );
 
-    message_pack = pack;
+    pack = src;
     message_pack_lock = lock;
 
     rc = bt_le_ext_adv_create(ext, NULL, &ext_adv);

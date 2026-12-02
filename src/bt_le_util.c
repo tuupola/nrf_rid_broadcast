@@ -11,7 +11,7 @@
 
 LOG_MODULE_REGISTER(bt_le_util, LOG_LEVEL_DBG);
 
-static rid_message_pack_t *message_pack;
+static rid_message_pack_t *pack;
 static struct k_mutex *message_pack_lock;
 
 /* Everything before message is the header. */
@@ -39,7 +39,7 @@ static int update_legacy_advertising(void) {
     k_mutex_lock(message_pack_lock, K_FOREVER);
 
     /* Check if there are messages in the pack. */
-    count = rid_message_pack_message_count(message_pack);
+    count = rid_message_pack_message_count(pack);
     if (count == 0) {
         k_mutex_unlock(message_pack_lock);
         LOG_ERR("No messages in pack");
@@ -48,7 +48,7 @@ static int update_legacy_advertising(void) {
 
     /* Get the next message in the pack. */
     index = (last_index + 1) % count;
-    message = rid_message_pack_get_message_at(message_pack, index);
+    message = rid_message_pack_get_message_at(pack, index);
     if (message == NULL) {
         k_mutex_unlock(message_pack_lock);
         LOG_ERR("No message in pack at index %d", index);
@@ -90,18 +90,18 @@ static void legacy_adv_timer_handler(struct k_timer *timer) {
 /* Create a timer. */
 static K_TIMER_DEFINE(legacy_adv_timer, legacy_adv_timer_handler, NULL);
 
-int bt_le_util_adv_start(rid_message_pack_t *pack, struct k_mutex *lock) {
+int bt_le_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     int rc;
     const void *message;
     const struct bt_le_adv_param *legacy;
 
-    message_pack = pack;
+    pack = src;
     message_pack_lock = lock;
 
     k_mutex_lock(message_pack_lock, K_FOREVER);
 
     /* Check if we have messages in the pack. */
-    message = rid_message_pack_get_message_at(message_pack, 0);
+    message = rid_message_pack_get_message_at(pack, 0);
     if (message == NULL) {
         k_mutex_unlock(message_pack_lock);
         LOG_ERR("No message in pack at index 0");
