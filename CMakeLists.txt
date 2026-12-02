@@ -4,6 +4,7 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(006_rid_broadcast)
 
 zephyr_include_directories(external/librid/include)
+zephyr_compile_definitions(RID_ENABLE_JSON)
 
 zephyr_library_sources(
     src/main.c
