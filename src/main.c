@@ -152,7 +152,6 @@ static int update_ext_advertising(void) {
     memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], &message_pack, pack_size);
     k_mutex_unlock(&message_pack_lock);
     ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
-    ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
     /* Tell bluetooth to start using the new data. */
     rc = bt_le_ext_adv_set_data(ext_adv, ext_ad, ARRAY_SIZE(ext_ad), NULL, 0);
@@ -160,6 +159,9 @@ static int update_ext_advertising(void) {
         LOG_ERR("bt_le_ext_adv_set_data() failed: %d", rc);
         return rc;
     }
+
+    /* Increase counter if updating succeeded. */
+    ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
     return 0;
 }
@@ -209,8 +211,8 @@ static int start_ext_advertising(void) {
     int rc;
     const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
-        BT_GAP_MS_TO_ADV_INTERVAL(800),
-        BT_GAP_MS_TO_ADV_INTERVAL(1000),
+        BT_GAP_MS_TO_ADV_INTERVAL(250),
+        BT_GAP_MS_TO_ADV_INTERVAL(350),
         NULL
     );
 
