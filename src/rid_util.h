@@ -7,7 +7,6 @@
 #include <rid/message_pack.h>
 
 void rid_util_init_message_pack(rid_message_pack_t *pack, struct k_mutex *lock);
-
-int rid_util_update_location_message(rid_message_pack_t *pack, const struct gnss_data *data);
+int rid_util_update_location(rid_message_pack_t *pack, const struct gnss_data *data);
 
 #endif

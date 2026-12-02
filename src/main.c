@@ -26,7 +26,7 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
 
     /* Update the location message in the message pack. */
     k_mutex_lock(&pack_lock, K_FOREVER);
-    rc = rid_util_update_location_message(&pack, data);
+    rc = rid_util_update_location(&pack, data);
     k_mutex_unlock(&pack_lock);
     if (rc < 0) {
         LOG_ERR("Location update failed: %s", rid_error_to_string(rc));

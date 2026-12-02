@@ -47,7 +47,7 @@ void rid_util_init_message_pack(rid_message_pack_t *pack, struct k_mutex *lock) 
     k_mutex_unlock(lock);
 }
 
-int rid_util_update_location_message(rid_message_pack_t *pack, const struct gnss_data *data) {
+int rid_util_update_location(rid_message_pack_t *pack, const struct gnss_data *data) {
     int rc;
     uint8_t index;
     rid_location_t location;
