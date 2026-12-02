@@ -14,6 +14,8 @@
 #include <rid/system.h>
 #include <rid/transport.h>
 
+#include "bt_le_util.h"
+
 LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 
 #define GNSS_DEV DEVICE_DT_GET(DT_NODELABEL(gnss))
@@ -40,19 +42,6 @@ static struct bt_data ext_ad[] = {
 
 /* Extended advertising handle. */
 static struct bt_le_ext_adv *ext_adv;
-
-/* Reserve space for the header and one RID message. */
-static uint8_t legacy_svc_data[SVC_DATA_HEADER_SIZE + RID_MESSAGE_SIZE] = {
-    RID_TRANSPORT_BT_SERVICE_UUID_LO,
-    RID_TRANSPORT_BT_SERVICE_UUID_HI,
-    RID_TRANSPORT_BT_APP_CODE,
-    0x00,
-};
-
-/* Initial legacy advertising data. */
-static struct bt_data legacy_ad[] = {
-    BT_DATA(BT_DATA_SVC_DATA16, legacy_svc_data, sizeof(legacy_svc_data)),
-};
 
 static int update_location_message(const struct gnss_data *data) {
     int rc;
@@ -274,108 +263,6 @@ static void init_message_pack(void) {
     k_mutex_unlock(&message_pack_lock);
 }
 
-static int update_legacy_advertising(void) {
-    int rc;
-    uint8_t count, index;
-    static uint8_t last_index;
-    const void *message;
-
-    k_mutex_lock(&message_pack_lock, K_FOREVER);
-
-    /* Check if there are messages in the pack. */
-    count = rid_message_pack_message_count(&message_pack);
-    if (count == 0) {
-        k_mutex_unlock(&message_pack_lock);
-        LOG_ERR("No messages in pack");
-        return -ENOENT;
-    }
-
-    /* Get the next message in the pack. */
-    index = (last_index + 1) % count;
-    message = rid_message_pack_get_message_at(&message_pack, index);
-    if (message == NULL) {
-        k_mutex_unlock(&message_pack_lock);
-        LOG_ERR("No message in pack at index %d", index);
-        return -ENOENT;
-    }
-
-    /* Copy the message into legacy advertising data. */
-    memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
-    k_mutex_unlock(&message_pack_lock);
-
-    rc = bt_le_adv_update_data(legacy_ad, ARRAY_SIZE(legacy_ad), NULL, 0);
-    if (rc < 0) {
-        LOG_ERR("bt_le_adv_update_data() failed: %d", rc);
-        return rc;
-    }
-
-    /* Update successful, save the index for next update. */
-    last_index = index;
-    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
-
-    return 0;
-}
-
-/* The work item callback. */
-static void legacy_adv_work_handler(struct k_work *work) {
-    ARG_UNUSED(work);
-    update_legacy_advertising();
-}
-
-/* Create a work item. */
-static K_WORK_DEFINE(legacy_adv_work, legacy_adv_work_handler);
-
-/* When timer triggers put a work item in to the system work queue. */
-static void legacy_adv_timer_handler(struct k_timer *timer) {
-    ARG_UNUSED(timer);
-    k_work_submit(&legacy_adv_work);
-}
-
-/* Create a timer. */
-static K_TIMER_DEFINE(legacy_adv_timer, legacy_adv_timer_handler, NULL);
-
-static int start_legacy_advertising(void) {
-    int rc;
-    const void *message;
-    const struct bt_le_adv_param *legacy;
-
-    k_mutex_lock(&message_pack_lock, K_FOREVER);
-
-    /* Check if we have messages in the pack. */
-    message = rid_message_pack_get_message_at(&message_pack, 0);
-    if (message == NULL) {
-        k_mutex_unlock(&message_pack_lock);
-        LOG_ERR("No message in pack at index 0");
-        return -ENOENT;
-    }
-
-    /* Copy the first message from the pack to legacy advertising data. */
-    memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
-    k_mutex_unlock(&message_pack_lock);
-
-    /* Use the recommended Bluetooth fast advertising values. */
-    legacy = BT_LE_ADV_PARAM(
-        BT_LE_ADV_OPT_USE_IDENTITY,
-        BT_GAP_ADV_FAST_INT_MIN_1, /* 30 ms */
-        BT_GAP_ADV_FAST_INT_MAX_1, /* 60 ms */
-        NULL
-    );
-
-    rc = bt_le_adv_start(legacy, legacy_ad, ARRAY_SIZE(legacy_ad), NULL, 0);
-    if (rc < 0) {
-        LOG_ERR("bt_le_adv_start() failed: %d", rc);
-        return rc;
-    }
-
-    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
-
-    /* Change the contents of legacy advertising data at 10Hz. */
-    /* Message Pack is maximum 9 messages so this is more than enough. */
-    k_timer_start(&legacy_adv_timer, K_MSEC(100), K_MSEC(100));
-
-    return 0;
-}
-
 int main(void) {
     int rc;
 
@@ -400,7 +287,7 @@ int main(void) {
     }
     LOG_INF("Extended advertising started");
 
-    rc = start_legacy_advertising();
+    rc = bt_le_util_adv_start(&message_pack, &message_pack_lock);
     if (rc < 0) {
         return rc;
     }

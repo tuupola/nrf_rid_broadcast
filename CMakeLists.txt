@@ -7,6 +7,7 @@ zephyr_include_directories(external/librid/include)
 
 zephyr_library_sources(
     src/main.c
+    src/bt_le_util.c
     external/librid/src/auth.c
     external/librid/src/auth_page.c
     external/librid/src/basic_id.c
