@@ -20,6 +20,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 
 /* The message pack stores the state. */
 static rid_message_pack_t message_pack;
+static K_MUTEX_DEFINE(message_pack_lock);
 
 /* Everything before message is the header. */
 #define SVC_DATA_HEADER_SIZE RID_TRANSPORT_BT_MESSAGE_OFFSET
@@ -146,8 +147,10 @@ static int update_ext_advertising(void) {
     }
 
     /* Copy message pack data into service data. */
+    k_mutex_lock(&message_pack_lock, K_FOREVER);
     pack_size = rid_message_pack_size(&message_pack);
     memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], &message_pack, pack_size);
+    k_mutex_unlock(&message_pack_lock);
     ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
     ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
@@ -168,15 +171,11 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
     ARG_UNUSED(dev);
 
     /* Update the location message in the message pack. */
+    k_mutex_lock(&message_pack_lock, K_FOREVER);
     rc = update_location_message(data);
+    k_mutex_unlock(&message_pack_lock);
     if (rc < 0) {
         LOG_ERR("Location update failed: %s", rid_error_to_string(rc));
-        return;
-    }
-
-    /* Tell bluetooth to use the updated message pack. */
-    rc = update_ext_advertising();
-    if (rc < 0) {
         return;
     }
 
@@ -185,6 +184,24 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
     rid_message_pack_to_json(&message_pack, json, sizeof(json), NULL);
     LOG_INF("%s", json);
 }
+
+/* The work item callback. */
+static void ext_adv_work_handler(struct k_work *work) {
+    ARG_UNUSED(work);
+    update_ext_advertising();
+}
+
+/* Create a work item. */
+static K_WORK_DEFINE(ext_adv_work, ext_adv_work_handler);
+
+/* When timer triggers put a work item in to the system work queue. */
+static void ext_adv_timer_handler(struct k_timer *timer) {
+    ARG_UNUSED(timer);
+    k_work_submit(&ext_adv_work);
+}
+
+/* Create a timer. */
+static K_TIMER_DEFINE(ext_adv_timer, ext_adv_timer_handler, NULL);
 
 GNSS_DATA_CALLBACK_DEFINE(GNSS_DEV, gnss_data_cb);
 
@@ -214,6 +231,9 @@ static int start_ext_advertising(void) {
         return rc;
     }
 
+    /* Update ext advertising data once per second. */
+    k_timer_start(&ext_adv_timer, K_SECONDS(1), K_SECONDS(1));
+
     return 0;
 }
 
@@ -224,6 +244,7 @@ static void init_message_pack(void) {
     rid_system_t system;
     rid_operator_id_t operator_id;
 
+    k_mutex_lock(&message_pack_lock, K_FOREVER);
     rid_message_pack_init(&message_pack);
 
     rid_basic_id_init(&basic_id);
@@ -247,6 +268,8 @@ static void init_message_pack(void) {
     rid_operator_id_set_type(&operator_id, RID_OPERATOR_ID_TYPE_DEFAULT);
     rid_operator_id_set(&operator_id, "FIN87astrdge12k8");
     rid_message_pack_add_message(&message_pack, &operator_id);
+
+    k_mutex_unlock(&message_pack_lock);
 }
 
 static int start_legacy_advertising(void) {
@@ -259,12 +282,15 @@ static int start_legacy_advertising(void) {
         NULL
     );
 
+    k_mutex_lock(&message_pack_lock, K_FOREVER);
     message = rid_message_pack_get_message_at(&message_pack, 0);
     if (message == NULL) {
+        k_mutex_unlock(&message_pack_lock);
         LOG_ERR("No message in pack at index 0");
         return -ENOENT;
     }
     memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
+    k_mutex_unlock(&message_pack_lock);
 
     rc = bt_le_adv_start(legacy, legacy_ad, ARRAY_SIZE(legacy_ad), NULL, 0);
     if (rc < 0) {
