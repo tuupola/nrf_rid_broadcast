@@ -353,11 +353,11 @@ static int start_legacy_advertising(void) {
     memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
     k_mutex_unlock(&message_pack_lock);
 
-    /* Broadcast ten advertisements per second. */
+    /* Use the recommended Bluetooth fast advertising values. */
     legacy = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_USE_IDENTITY,
-        BT_GAP_MS_TO_ADV_INTERVAL(100),
-        BT_GAP_MS_TO_ADV_INTERVAL(100),
+        BT_GAP_ADV_FAST_INT_MIN_1, /* 30 ms */
+        BT_GAP_ADV_FAST_INT_MAX_1, /* 60 ms */
         NULL
     );
 
