@@ -1,6 +1,6 @@
 An [ASTM F3411](https://store.astm.org/f3411-22a.html) and
 [DIN EN 4709-002](https://stan-shop.org/en/catalog/item/74958) Remote
-ID scanner for Nordic Semiconductor development boards. It uses
+ID broadcast for Nordic Semiconductor development boards. It uses
 [librid](https://github.com/tuupola/librid) for parsing the messages.
 [Drone Remote ID Protocol (DRIP)](https://datatracker.ietf.org/group/drip/documents/)
 support is provided by [libdrip](https://github.com/tuupola/libdrip).
@@ -11,7 +11,7 @@ Download the code and make sure are running the SDK shell.
 
 ```
 $ git clone --recursive https://github.com/tuupola/nrf_rid_broadcast.git
-$ cd nrf_rid_scanner
+$ cd nrf_rid_broadcast
 $ nrfutil sdk-manager toolchain launch --ncs-version v3.5.0-preview4 --shell
 (v3.5.0-preview4) host% source ~/ncs/v3.5.0-preview4/zephyr/zephyr-env.sh
 (v3.5.0-preview4) host%
