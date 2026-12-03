@@ -14,7 +14,7 @@ LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
 
 #define GNSS_DEV DEVICE_DT_GET(DT_NODELABEL(gnss))
 
-/* The message pack stores the state. */
+/* The message pack also stores the state. */
 static rid_message_pack_t pack;
 static K_MUTEX_DEFINE(pack_lock);
 

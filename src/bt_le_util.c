@@ -112,7 +112,8 @@ int bt_le_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
     k_mutex_unlock(message_pack_lock);
 
-    /* Use the recommended Bluetooth fast advertising values. */
+    /* GAP recommendation for non-connectable is 100-150 ms. 30-60ms makes */
+    /* sure each payload is advertised more than once. */
     legacy = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_USE_IDENTITY,
         BT_GAP_ADV_FAST_INT_MIN_1, /* 30 ms */

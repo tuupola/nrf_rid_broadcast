@@ -81,6 +81,8 @@ static K_TIMER_DEFINE(ext_adv_timer, ext_adv_timer_handler, NULL);
 
 int bt_le_ext_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     int rc;
+    /* Exteded advertising is updated once per second. Make sure each */
+    /* payload is advertised more than once. */
     const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
         BT_LE_ADV_OPT_EXT_ADV | BT_LE_ADV_OPT_CODED | BT_LE_ADV_OPT_USE_IDENTITY,
         BT_GAP_MS_TO_ADV_INTERVAL(250),
