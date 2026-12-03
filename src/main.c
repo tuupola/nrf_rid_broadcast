@@ -10,7 +10,7 @@
 #include "bt_le_util.h"
 #include "rid_util.h"
 
-LOG_MODULE_REGISTER(main, LOG_LEVEL_DBG);
+LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 #define GNSS_DEV DEVICE_DT_GET(DT_NODELABEL(gnss))
 
@@ -20,8 +20,6 @@ static K_MUTEX_DEFINE(pack_lock);
 
 static void gnss_data_cb(const struct device *dev, const struct gnss_data *data) {
     int rc;
-    static char json[1024];
-
     ARG_UNUSED(dev);
 
     /* Update the location message in the message pack. */
@@ -32,11 +30,6 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
         LOG_ERR("Location update failed: %s", rid_error_to_string(rc));
         return;
     }
-
-    LOG_HEXDUMP_DBG(&pack, rid_message_pack_size(&pack), "message_pack");
-
-    rid_message_pack_to_json(&pack, json, sizeof(json), NULL);
-    LOG_INF("%s", json);
 }
 
 GNSS_DATA_CALLBACK_DEFINE(GNSS_DEV, gnss_data_cb);
@@ -50,7 +43,7 @@ int main(void) {
         LOG_ERR("%s not ready", GNSS_DEV->name);
         return -ENODEV;
     }
-    LOG_INF("GNSS ready");
+    LOG_INF("GNSS UART ready");
 
     rc = bt_enable(NULL);
     if (rc < 0) {

@@ -36,6 +36,7 @@ static struct bt_le_ext_adv *ext_adv;
 static int update_ext_advertising(void) {
     int rc;
     size_t pack_size;
+    static char json[1024];
 
     if (ext_adv == NULL) {
         return 0;
@@ -45,6 +46,7 @@ static int update_ext_advertising(void) {
     k_mutex_lock(message_pack_lock, K_FOREVER);
     pack_size = rid_message_pack_size(pack);
     memcpy(&ext_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], pack, pack_size);
+    rid_message_pack_to_json(pack, json, sizeof(json), NULL);
     k_mutex_unlock(message_pack_lock);
     ext_ad[0].data_len = SVC_DATA_HEADER_SIZE + pack_size;
 
@@ -57,6 +59,8 @@ static int update_ext_advertising(void) {
 
     /* Increase counter if updating succeeded. */
     ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
+
+    LOG_DBG("%s", json);
 
     return 0;
 }
