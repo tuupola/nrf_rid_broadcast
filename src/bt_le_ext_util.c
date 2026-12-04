@@ -85,6 +85,8 @@ static K_TIMER_DEFINE(ext_adv_timer, ext_adv_timer_handler, NULL);
 
 int bt_le_ext_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     int rc;
+    struct bt_le_ext_adv_info info;
+
     /* Exteded advertising is updated once per second. Make sure each */
     /* payload is advertised more than once. */
     const struct bt_le_adv_param *ext = BT_LE_ADV_PARAM(
@@ -101,6 +103,13 @@ int bt_le_ext_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     if (rc < 0) {
         LOG_ERR("bt_le_ext_adv_create() failed: %d", rc);
         return rc;
+    }
+
+    rc = bt_le_ext_adv_get_info(ext_adv, &info);
+    if (rc < 0) {
+        LOG_ERR("bt_le_ext_adv_get_info() failed: %d", rc);
+    } else {
+        LOG_INF("TX power: %d dBm", info.tx_power);
     }
 
     rc = update_ext_advertising();
