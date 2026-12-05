@@ -1,6 +1,7 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/gnss.h>
+#include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
@@ -13,6 +14,9 @@
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 #define GNSS_DEV DEVICE_DT_GET(DT_NODELABEL(gnss))
+#define LED0_NODE DT_ALIAS(led0)
+
+static const struct gpio_dt_spec blue_led = GPIO_DT_SPEC_GET(LED0_NODE, gpios);
 
 /* The message pack also stores the state. */
 static rid_message_pack_t pack;
@@ -34,8 +38,24 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
 
 GNSS_DATA_CALLBACK_DEFINE(GNSS_DEV, gnss_data_cb);
 
+static void blue_led_on(void) {
+    int rc;
+
+    if (!gpio_is_ready_dt(&blue_led)) {
+        LOG_ERR("Status LED not ready");
+        return;
+    }
+
+    rc = gpio_pin_configure_dt(&blue_led, GPIO_OUTPUT_ACTIVE);
+    if (rc < 0) {
+        LOG_ERR("Status LED config failed: %d", rc);
+    }
+}
+
 int main(void) {
     int rc;
+
+    blue_led_on();
 
     rid_util_init_message_pack(&pack, &pack_lock);
 
