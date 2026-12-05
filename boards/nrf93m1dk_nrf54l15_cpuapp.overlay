@@ -1,3 +1,7 @@
+red_led: &led1 {};
+green_led: &led2 {};
+blue_led: &led0 {};
+
 &pinctrl {
     uart22_default: uart22_default {
         group1 {
