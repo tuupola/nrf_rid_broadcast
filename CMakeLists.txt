@@ -10,6 +10,7 @@ zephyr_library_sources(
     src/main.c
     src/bt_le_util.c
     src/bt_le_ext_util.c
+    src/led.c
     src/rid_util.c
     external/librid/src/auth.c
     external/librid/src/auth_page.c
