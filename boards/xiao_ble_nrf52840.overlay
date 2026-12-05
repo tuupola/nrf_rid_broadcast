@@ -1,3 +1,7 @@
+red_led: &led0 {};
+green_led: &led1 {};
+blue_led: &led2 {};
+
 &uart0 {
     current-speed = <9600>;
 
