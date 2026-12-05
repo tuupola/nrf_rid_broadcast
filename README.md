@@ -19,7 +19,7 @@ $ nrfutil sdk-manager toolchain launch --ncs-version v3.5.0-preview4 --shell
 
 ### XIAO
 
-For flashing you might need these udev rules.
+Board files are correct for [L76K GNSS module for XIAO](https://www.seeedstudio.com/L76K-GNSS-Module-for-Seeed-Studio-XIAO-p-5864.html). If you use any other GNSS make sure UART speed is correct. For flashing you might need these udev rules.
 
 ```
 $ cat /etc/udev/rules.d/99-seeed-xiao.rules
