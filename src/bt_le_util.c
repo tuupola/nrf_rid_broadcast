@@ -6,6 +6,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
+#include <rid/message.h>
 #include <rid/message_pack.h>
 #include <rid/transport.h>
 
@@ -30,11 +31,16 @@ static struct bt_data legacy_ad[] = {
     BT_DATA(BT_DATA_SVC_DATA16, legacy_svc_data, sizeof(legacy_svc_data)),
 };
 
+/* One counter for each message type. */
+/* TODO: Add RID_MESSAGE_TYPE_MAX to librid. */
+static uint8_t message_counters[16];
+
 static int update_legacy_advertising(void) {
     int rc;
     uint8_t count, index;
     static uint8_t last_index;
     const void *message;
+    rid_message_type_t type;
 
     k_mutex_lock(message_pack_lock, K_FOREVER);
 
@@ -56,7 +62,9 @@ static int update_legacy_advertising(void) {
     }
 
     /* Copy the message into legacy advertising data. */
+    type = rid_message_get_type(message);
     memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
+    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET] = message_counters[type];
     k_mutex_unlock(message_pack_lock);
 
     rc = bt_le_adv_update_data(legacy_ad, ARRAY_SIZE(legacy_ad), NULL, 0);
@@ -65,9 +73,9 @@ static int update_legacy_advertising(void) {
         return rc;
     }
 
-    /* Update successful, save the index for next update. */
+    /* Save the index for next update and increase counter. */
     last_index = index;
-    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
+    message_counters[type]++;
 
     return 0;
 }
@@ -93,6 +101,7 @@ static K_TIMER_DEFINE(legacy_adv_timer, legacy_adv_timer_handler, NULL);
 int bt_le_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     int rc;
     const void *message;
+    rid_message_type_t type;
     const struct bt_le_adv_param *legacy;
 
     pack = src;
@@ -109,7 +118,9 @@ int bt_le_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
     }
 
     /* Copy the first message from the pack to legacy advertising data. */
+    type = rid_message_get_type(message);
     memcpy(&legacy_svc_data[RID_TRANSPORT_BT_MESSAGE_OFFSET], message, RID_MESSAGE_SIZE);
+    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET] = message_counters[type];
     k_mutex_unlock(message_pack_lock);
 
     /* GAP recommendation for non-connectable is 100-150 ms. 30-60ms makes */
@@ -127,7 +138,7 @@ int bt_le_util_adv_start(rid_message_pack_t *src, struct k_mutex *lock) {
         return rc;
     }
 
-    legacy_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
+    message_counters[type]++;
 
     /* Change the contents of legacy advertising data at 10Hz. */
     /* Message Pack is maximum 9 messages so this is more than enough. */
