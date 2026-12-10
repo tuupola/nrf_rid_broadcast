@@ -58,7 +58,7 @@ static int update_ext_advertising(void) {
     }
 
     /* Increase counter if updating succeeded. */
-    //ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
+    ext_svc_data[RID_TRANSPORT_BT_COUNTER_OFFSET]++;
 
     LOG_DBG("%s", json);
 
