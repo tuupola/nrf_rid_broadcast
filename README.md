@@ -44,7 +44,7 @@ uses UF2 bootloader. Trigger it by double pressing reset. Then build and
 (v3.5.0-preview4) host% cp build/nrf_rid_broadcast/zephyr/zephyr.uf2 /media/user/XIAO-BOOT
 ```
 
-## Nordic Semiconductor
+### Nordic Semiconductor
 
 [nRF93M1-DK](https://www.nordicsemi.com/Products/Development-hardware/nRF93M1-DK)
 includes a [nRF54L15](https://www.nordicsemi.com/Products/nRF54L15) SoC which can
@@ -54,3 +54,12 @@ run this code.
 (v3.5.0-preview4) host% west build -b nrf93m1dk/nrf54l15/cpuapp --pristine
 (v3.5.0-preview4) host% west flash
 ```
+
+## License
+
+The example code in this repository is under the MIT No Attribution License
+(MIT-0). See [LICENSE](LICENSE) for more information.
+
+The included [librid](https://github.com/tuupola/librid) library is under
+the MIT License (MIT). See [librid/LICENSE](components/librid/LICENSE)
+for more information.
