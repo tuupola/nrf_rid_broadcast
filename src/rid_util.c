@@ -25,7 +25,8 @@ void rid_util_init_message_pack(rid_message_pack_t *pack, struct k_mutex *lock) 
     rid_basic_id_init(&basic_id);
     rid_basic_id_set_type(&basic_id, RID_ID_TYPE_SERIAL_NUMBER);
     rid_basic_id_set_ua_type(&basic_id, RID_UA_TYPE_HELICOPTER_OR_MULTIROTOR);
-    rid_basic_id_set_uas_id(&basic_id, "NRF-RID-EXAMPLE", strlen("NRF-RID-EXAMPLE"));
+    /* ANSI/CTA-2063-A: MFR "NRF0", length code A = 10, serial "R1DEXAMPLE". */
+    rid_basic_id_set_uas_id(&basic_id, "NRF0AR1DEXAMPLE", strlen("NRF0AR1DEXAMPLE"));
     rid_message_pack_add_message(pack, &basic_id);
 
     rid_location_init(&location);
